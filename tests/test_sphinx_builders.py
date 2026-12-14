@@ -51,6 +51,14 @@ Open directly in fullscreen: :prez-link:`Launch Platform Deck <platform-deck>` o
             :layer: layers.api_detail
             :caption: Drill into API Gateway internals
 
+         .. zoom-step::
+            :scenario: scenarios.outage
+            :caption: Inspect outage scenario overlay
+
+         .. zoom-step::
+            :step: steps.1
+            :caption: Step 1 TLS Request
+
    .. slide:: Media & Effects
       :transition: none
 
@@ -133,6 +141,10 @@ def test_html_family_builders_and_fullscreen_deeplinks(
     assert "doxtr-prez-diagram-manifest" in html_txt
     assert "api_detail" in html_txt
     assert "doxtr-prez-zoom-marker" in html_txt
+
+    assert 'data-no-lightbox="true"' in html_txt
+    assert "scenarios/outage" in html_txt
+    assert "steps/1" in html_txt
 
     # Media & effects.
     assert "youtube-nocookie.com/embed/dQw4w9WgXcQ" in html_txt

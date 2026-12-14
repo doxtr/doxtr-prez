@@ -1,16 +1,19 @@
 /* ==========================================================================
    doxtr-prez-player.js: Multi-deck Reveal.js v5 controller, fullscreen UX,
-   ?prez= / #prez: deep-linking, and slide media/effect lifecycle.
+   iPad/Safari touch & fullscreen compatibility, ?prez= / #prez: deep-linking,
+   and slide media/effect lifecycle.
    Also exports pure helpers for Node.js unit tests.
    ========================================================================== */
 (function (root, factory) {
-  var exportsObj = factory();
+  var exportsObj = factory(root);
   if (typeof module === "object" && module.exports) {
     module.exports = exportsObj;
   }
   root.DoxtrPrezPlayer = exportsObj;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
+
+  var G = root || (typeof window !== "undefined" ? window : globalThis);
 
   var BASE_TRANSITIONS = {
     none: true,
@@ -22,6 +25,56 @@
     flip: true,
     blur: true,
   };
+
+  function focusNoScroll(el) {
+    if (!el || typeof el.focus !== "function") return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_err) {
+      try {
+        el.focus();
+      } catch (_err2) {
+        /* ignore */
+      }
+    }
+  }
+
+  function getFullscreenElement() {
+    if (typeof document === "undefined") return null;
+    return document.fullscreenElement || document.webkitFullscreenElement || null;
+  }
+
+  function requestElFullscreen(el) {
+    if (!el) return;
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (typeof fn !== "function") return;
+    try {
+      var res = fn.call(el);
+      if (res && typeof res.catch === "function") {
+        res.catch(function () {
+          /* Cinema full-viewport overlay remains active cleanly. */
+        });
+      }
+    } catch (_err) {
+      /* Fallback to cinema overlay. */
+    }
+  }
+
+  function exitDocFullscreen() {
+    if (typeof document === "undefined") return;
+    var fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (typeof fn !== "function") return;
+    try {
+      var res = fn.call(document);
+      if (res && typeof res.catch === "function") {
+        res.catch(function () {
+          /* ignore */
+        });
+      }
+    } catch (_err) {
+      /* ignore */
+    }
+  }
 
   function parseSlideRef(raw) {
     if (raw === null || raw === undefined) return { h: 0, v: 0 };
@@ -102,19 +155,33 @@
     return "slide";
   }
 
+  function resolveDimensions(shell) {
+    var rawAspect = "";
+    try {
+      rawAspect = shell.style.getPropertyValue("--prez-aspect") || "";
+    } catch (_err) {
+      rawAspect = "";
+    }
+    var compact = rawAspect.replace(/\s+/g, "");
+    if (compact === "16/10") return { width: 1280, height: 800 };
+    if (compact === "4/3") return { width: 1024, height: 768 };
+    return { width: 1280, height: 720 };
+  }
+
   function showToast(shell, msg) {
     var toast = shell.querySelector(".doxtr-prez-cinema-toast");
     if (!toast) return;
     toast.textContent = msg;
     toast.classList.add("is-visible");
-    window.clearTimeout(shell._prezToastTimer);
-    shell._prezToastTimer = window.setTimeout(function () {
+    G.clearTimeout(shell._prezToastTimer);
+    shell._prezToastTimer = G.setTimeout(function () {
       toast.classList.remove("is-visible");
     }, 2600);
   }
 
   function enterFullscreen(shell, deck, opts) {
     opts = opts || {};
+    shell._prezEnteredNativeFs = false;
     shell.classList.add("is-cinema");
     document.documentElement.classList.add("doxtr-prez-scroll-lock");
     document.body.classList.add("doxtr-prez-scroll-lock");
@@ -125,28 +192,21 @@
       fsBtn.textContent = "Exit Fullscreen";
     }
 
-    if (opts.requestNative && typeof shell.requestFullscreen === "function") {
-      try {
-        var maybePromise = shell.requestFullscreen();
-        if (maybePromise && typeof maybePromise.catch === "function") {
-          maybePromise.catch(function () {
-            /* Cinema full-viewport overlay remains active cleanly. */
-          });
-        }
-      } catch (_err) {
-        /* Fallback to cinema overlay. */
-      }
+    if (opts.requestNative) {
+      requestElFullscreen(shell);
     } else if (opts.fromDeepLink) {
       showToast(shell, "Fullscreen mode · Press F for OS fullscreen · Esc to exit");
     }
 
-    window.requestAnimationFrame(function () {
+    var raf = typeof G.requestAnimationFrame === "function" ? G.requestAnimationFrame : function (cb) { return G.setTimeout(cb, 0); };
+    raf(function () {
       if (deck && typeof deck.layout === "function") deck.layout();
-      shell.focus();
+      focusNoScroll(shell);
     });
   }
 
   function exitFullscreen(shell, deck) {
+    shell._prezEnteredNativeFs = false;
     shell.classList.remove("is-cinema");
     document.documentElement.classList.remove("doxtr-prez-scroll-lock");
     document.body.classList.remove("doxtr-prez-scroll-lock");
@@ -157,32 +217,37 @@
       fsBtn.textContent = "Fullscreen";
     }
 
-    if (document.fullscreenElement === shell && typeof document.exitFullscreen === "function") {
-      try {
-        document.exitFullscreen();
-      } catch (_err) {
-        /* ignore */
-      }
+    if (getFullscreenElement() === shell) {
+      exitDocFullscreen();
     }
 
     try {
-      var u = new URL(window.location.href);
-      if (u.searchParams.has("prez")) {
+      var u = new URL(G.location.href);
+      var changed = false;
+      if (u.searchParams.has("prez") || u.searchParams.has("slide")) {
         u.searchParams.delete("prez");
         u.searchParams.delete("slide");
-        window.history.replaceState(null, "", u.toString());
+        changed = true;
+      }
+      if (u.hash && u.hash.indexOf("#prez:") === 0) {
+        u.hash = "";
+        changed = true;
+      }
+      if (changed && G.history && typeof G.history.replaceState === "function") {
+        G.history.replaceState(null, "", u.toString());
       }
     } catch (_err) {
       /* ignore */
     }
 
-    window.requestAnimationFrame(function () {
+    var raf = typeof G.requestAnimationFrame === "function" ? G.requestAnimationFrame : function (cb) { return G.setTimeout(cb, 0); };
+    raf(function () {
       if (deck && typeof deck.layout === "function") deck.layout();
     });
   }
 
   function isFullscreenActive(shell) {
-    return shell.classList.contains("is-cinema") || document.fullscreenElement === shell;
+    return shell.classList.contains("is-cinema") || getFullscreenElement() === shell;
   }
 
   function syncMediaOnSlide(slideEl, active) {
@@ -194,23 +259,49 @@
       var endSec = parseFloat(el.getAttribute("data-end") || "");
       if (active) {
         if (Number.isFinite(startSec) && !el._prezBounded) {
-          el.currentTime = startSec;
-        }
-        if (Number.isFinite(endSec) && !el._prezEndWired) {
-          el._prezEndWired = true;
-          el.addEventListener("timeupdate", function () {
-            if (this.currentTime >= endSec) {
-              this.pause();
+          if (typeof el.readyState === "number" && el.readyState >= 1) {
+            try {
+              el.currentTime = startSec;
+            } catch (_err) {
+              /* ignore invalid range */
             }
-          });
+          } else if (typeof el.addEventListener === "function") {
+            (function (mediaEl, seekTarget) {
+              mediaEl.addEventListener(
+                "loadedmetadata",
+                function () {
+                  try {
+                    mediaEl.currentTime = seekTarget;
+                  } catch (_err2) {
+                    /* ignore */
+                  }
+                },
+                { once: true }
+              );
+            })(el, startSec);
+          }
+        }
+        if (Number.isFinite(endSec) && !el._prezEndWired && typeof el.addEventListener === "function") {
+          el._prezEndWired = true;
+          (function (limit) {
+            el.addEventListener("timeupdate", function () {
+              if (this.currentTime >= limit) {
+                this.pause();
+              }
+            });
+          })(endSec);
         }
         el._prezBounded = true;
-        if (el.hasAttribute("data-autoplay")) {
-          var p = el.play();
-          if (p && typeof p.catch === "function") p.catch(function () {});
+        if (el.hasAttribute("data-autoplay") && typeof el.play === "function") {
+          try {
+            var p = el.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          } catch (_err3) {
+            /* ignore autoplay blocks */
+          }
         }
       } else {
-        if (!el.paused) el.pause();
+        if (typeof el.pause === "function" && !el.paused) el.pause();
       }
     }
 
@@ -239,12 +330,12 @@
         var full = el.getAttribute("data-full-text") || "";
         el.textContent = "";
         var idx = 0;
-        window.clearInterval(el._prezTypeTimer);
-        el._prezTypeTimer = window.setInterval(function () {
+        G.clearInterval(el._prezTypeTimer);
+        el._prezTypeTimer = G.setInterval(function () {
           idx += 1;
           el.textContent = full.slice(0, idx);
           if (idx >= full.length) {
-            window.clearInterval(el._prezTypeTimer);
+            G.clearInterval(el._prezTypeTimer);
           }
         }, 28);
       })(els[i]);
@@ -269,14 +360,18 @@
   }
 
   function updateToolbarAndNotes(shell, deck) {
-    var indices = deck.getIndices();
-    var total = deck.getTotalSlides();
-    var currentSlide = deck.getCurrentSlide();
-    var slidePos = deck.getSlidePastCount ? deck.getSlidePastCount(currentSlide) + 1 : indices.h + 1;
+    if (!deck) return;
+    var indices = deck.getIndices ? deck.getIndices() : { h: 0, v: 0 };
+    var total = deck.getTotalSlides ? deck.getTotalSlides() : 1;
+    var currentSlide = deck.getCurrentSlide ? deck.getCurrentSlide() : null;
+    var slidePos =
+      currentSlide && deck.getSlidePastCount
+        ? deck.getSlidePastCount(currentSlide) + 1
+        : (indices.h || 0) + 1;
 
     var counter = shell.querySelector(".doxtr-prez-counter");
     if (counter) {
-      counter.textContent = slidePos + " / " + total;
+      counter.textContent = slidePos + " / " + Math.max(total || 1, 1);
     }
 
     var notesDrawer = shell.querySelector(".doxtr-prez-notes-drawer");
@@ -289,7 +384,7 @@
   function initDeckShell(shell, registries) {
     if (!shell || shell._prezDeck) return null;
     var deckEl = shell.querySelector(".doxtr-prez-deck");
-    if (!deckEl || typeof root.Reveal !== "function") return null;
+    if (!deckEl || typeof G.Reveal !== "function") return null;
 
     var deckId = shell.getAttribute("data-prez-id") || "";
     var transition = shell.getAttribute("data-prez-transition") || "slide";
@@ -298,15 +393,17 @@
     var controls = shell.getAttribute("data-prez-controls") !== "false";
     var progress = shell.getAttribute("data-prez-progress") !== "false";
     var slideNumber = shell.getAttribute("data-prez-slide-number") !== "false";
+    var dims = resolveDimensions(shell);
 
     var plugins = [];
-    if (typeof root.RevealNotes === "function") {
-      plugins.push(root.RevealNotes);
+    if (typeof G.RevealNotes === "function") {
+      plugins.push(G.RevealNotes);
     }
 
-    var deck = new root.Reveal(deckEl, {
+    var deck = new G.Reveal(deckEl, {
       embedded: true,
       keyboardCondition: "focused",
+      touch: true,
       hash: false,
       history: false,
       respondToHashChanges: false,
@@ -318,8 +415,8 @@
       backgroundTransition: bgTransition,
       center: false,
       margin: 0.04,
-      width: 1280,
-      height: 720,
+      width: dims.width,
+      height: dims.height,
       plugins: plugins,
     });
 
@@ -329,22 +426,27 @@
     bindYouTubeFacades(shell);
 
     deck.initialize().then(function () {
-      updateToolbarAndNotes(shell, deck);
-      syncMediaOnSlide(deck.getCurrentSlide(), true);
-      runTypewriter(deck.getCurrentSlide());
-      if (root.DoxtrPrezZoom && typeof root.DoxtrPrezZoom.attachDeck === "function") {
-        root.DoxtrPrezZoom.attachDeck(shell, deck);
+      if (G.DoxtrPrezZoom && typeof G.DoxtrPrezZoom.attachDeck === "function") {
+        G.DoxtrPrezZoom.attachDeck(shell, deck);
       }
 
       if (shell._prezPendingSlide) {
         deck.slide(shell._prezPendingSlide.h, shell._prezPendingSlide.v);
         shell._prezPendingSlide = null;
       }
+
+      updateToolbarAndNotes(shell, deck);
+      if (typeof deck.getCurrentSlide === "function") {
+        var activeSlide = deck.getCurrentSlide();
+        syncMediaOnSlide(activeSlide, true);
+        runTypewriter(activeSlide);
+      }
+      if (typeof deck.layout === "function") deck.layout();
     });
 
     deck.on("slidechanged", function (ev) {
-      if (ev.previousSlide) syncMediaOnSlide(ev.previousSlide, false);
-      if (ev.currentSlide) {
+      if (ev && ev.previousSlide) syncMediaOnSlide(ev.previousSlide, false);
+      if (ev && ev.currentSlide) {
         syncMediaOnSlide(ev.currentSlide, true);
         runTypewriter(ev.currentSlide);
       }
@@ -352,7 +454,7 @@
     });
 
     deck.on("fragmentshown", function (ev) {
-      if (ev.fragment) runTypewriter(ev.fragment);
+      if (ev && ev.fragment) runTypewriter(ev.fragment);
     });
 
     var prevBtn = shell.querySelector("[data-prez-action='prev']");
@@ -363,15 +465,30 @@
     var linkBtn = shell.querySelector("[data-prez-action='copy-link']");
     var notesDrawer = shell.querySelector(".doxtr-prez-notes-drawer");
 
-    if (prevBtn) prevBtn.addEventListener("click", function () { deck.prev(); shell.focus(); });
-    if (nextBtn) nextBtn.addEventListener("click", function () { deck.next(); shell.focus(); });
-    if (overviewBtn) overviewBtn.addEventListener("click", function () { deck.toggleOverview(); shell.focus(); });
+    if (prevBtn) {
+      prevBtn.addEventListener("click", function () {
+        deck.prev();
+        focusNoScroll(shell);
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener("click", function () {
+        deck.next();
+        focusNoScroll(shell);
+      });
+    }
+    if (overviewBtn) {
+      overviewBtn.addEventListener("click", function () {
+        deck.toggleOverview();
+        focusNoScroll(shell);
+      });
+    }
 
     if (notesBtn && notesDrawer) {
       notesBtn.addEventListener("click", function () {
         notesDrawer.classList.toggle("is-open");
         notesBtn.setAttribute("aria-expanded", String(notesDrawer.classList.contains("is-open")));
-        deck.layout();
+        if (typeof deck.layout === "function") deck.layout();
       });
     }
 
@@ -387,10 +504,10 @@
 
     if (linkBtn) {
       linkBtn.addEventListener("click", function () {
-        var idx = deck.getIndices();
-        var link = buildDeepLinkUrl(window.location.href, deckId, idx.h, idx.v);
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(link).then(
+        var idx = deck.getIndices ? deck.getIndices() : { h: 0, v: 0 };
+        var link = buildDeepLinkUrl(G.location.href, deckId, idx.h, idx.v);
+        if (G.navigator && G.navigator.clipboard && G.navigator.clipboard.writeText) {
+          G.navigator.clipboard.writeText(link).then(
             function () { showToast(shell, "Fullscreen link copied"); },
             function () { showToast(shell, link); }
           );
@@ -407,7 +524,7 @@
       if (ev.key === "f" || ev.key === "F") {
         ev.preventDefault();
         if (isFullscreenActive(shell)) {
-          if (document.fullscreenElement !== shell && typeof shell.requestFullscreen === "function") {
+          if (getFullscreenElement() !== shell && (typeof shell.requestFullscreen === "function" || typeof shell.webkitRequestFullscreen === "function")) {
             enterFullscreen(shell, deck, { requestNative: true });
           } else {
             exitFullscreen(shell, deck);
@@ -419,8 +536,8 @@
       }
 
       if (ev.key === "Escape") {
-        if (root.DoxtrPrezZoom && typeof root.DoxtrPrezZoom.handleEscape === "function") {
-          if (root.DoxtrPrezZoom.handleEscape(deck.getCurrentSlide())) {
+        if (G.DoxtrPrezZoom && typeof G.DoxtrPrezZoom.handleEscape === "function") {
+          if (G.DoxtrPrezZoom.handleEscape(deck.getCurrentSlide())) {
             ev.preventDefault();
             return;
           }
@@ -442,9 +559,9 @@
       }
     });
 
-    if (typeof root.ResizeObserver === "function") {
-      var ro = new root.ResizeObserver(function () {
-        deck.layout();
+    if (typeof G.ResizeObserver === "function") {
+      var ro = new G.ResizeObserver(function () {
+        if (typeof deck.layout === "function") deck.layout();
       });
       ro.observe(shell);
     }
@@ -452,23 +569,37 @@
     return { shell: shell, deck: deck };
   }
 
+  function applyDeepLink(registries, opts) {
+    var loc = G.location || { search: "", hash: "" };
+    var deepLink = parsePrezDeepLink(loc.search, loc.hash);
+    if (!deepLink || !registries[deepLink.deckId]) return false;
+
+    var entry = registries[deepLink.deckId];
+    entry.shell._prezPendingSlide = { h: deepLink.h, v: deepLink.v };
+    enterFullscreen(entry.shell, entry.deck, opts || { fromDeepLink: true });
+    if (entry.deck.isReady && entry.deck.isReady()) {
+      entry.deck.slide(deepLink.h, deepLink.v);
+      updateToolbarAndNotes(entry.shell, entry.deck);
+      if (typeof entry.deck.layout === "function") entry.deck.layout();
+    }
+    return true;
+  }
+
   function bootAll() {
     if (typeof document === "undefined") return {};
     var registries = {};
     var shells = document.querySelectorAll(".doxtr-prez-shell[data-prez-id]");
     for (var i = 0; i < shells.length; i += 1) {
-      initDeckShell(shells[i], registries);
-    }
-
-    var deepLink = parsePrezDeepLink(window.location.search, window.location.hash);
-    if (deepLink && registries[deepLink.deckId]) {
-      var entry = registries[deepLink.deckId];
-      entry.shell._prezPendingSlide = { h: deepLink.h, v: deepLink.v };
-      enterFullscreen(entry.shell, entry.deck, { fromDeepLink: true });
-      if (entry.deck.isReady && entry.deck.isReady()) {
-        entry.deck.slide(deepLink.h, deepLink.v);
+      try {
+        initDeckShell(shells[i], registries);
+      } catch (err) {
+        if (typeof console !== "undefined" && console.error) {
+          console.error("doxtr-prez init error:", err);
+        }
       }
     }
+
+    applyDeepLink(registries, { fromDeepLink: true });
 
     var inlineLinks = document.querySelectorAll("a.doxtr-prez-link[data-prez-target]");
     for (var j = 0; j < inlineLinks.length; j += 1) {
@@ -480,6 +611,7 @@
         var sRef = parseSlideRef(this.getAttribute("data-prez-slide") || "0");
         if (entry.deck && entry.deck.isReady && entry.deck.isReady()) {
           entry.deck.slide(sRef.h, sRef.v);
+          updateToolbarAndNotes(entry.shell, entry.deck);
         } else {
           entry.shell._prezPendingSlide = sRef;
         }
@@ -487,19 +619,37 @@
       });
     }
 
-    document.addEventListener("fullscreenchange", function () {
+    function onFsChange() {
+      var activeFs = getFullscreenElement();
       Object.keys(registries).forEach(function (id) {
         var item = registries[id];
-        if (item && item.deck) item.deck.layout();
+        if (!item) return;
+        if (activeFs === item.shell) {
+          item.shell._prezEnteredNativeFs = true;
+        } else if (item.shell._prezEnteredNativeFs && item.shell.classList.contains("is-cinema")) {
+          exitFullscreen(item.shell, item.deck);
+          return;
+        }
+        if (item.deck && typeof item.deck.layout === "function") {
+          item.deck.layout();
+        }
       });
-    });
+    }
 
-    window.addEventListener("doxtr:layoutchange", function () {
-      Object.keys(registries).forEach(function (id) {
-        var item = registries[id];
-        if (item && item.deck) item.deck.layout();
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+
+    if (typeof G.addEventListener === "function") {
+      G.addEventListener("hashchange", function () {
+        applyDeepLink(registries, { fromDeepLink: true });
       });
-    });
+      G.addEventListener("doxtr:layoutchange", function () {
+        Object.keys(registries).forEach(function (id) {
+          var item = registries[id];
+          if (item && item.deck && typeof item.deck.layout === "function") item.deck.layout();
+        });
+      });
+    }
 
     return registries;
   }

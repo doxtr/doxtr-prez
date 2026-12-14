@@ -4,13 +4,22 @@
    Exports pure math/encoding helpers for Node.js unit tests.
    ========================================================================== */
 (function (root, factory) {
-  var exportsObj = factory();
+  var exportsObj = factory(root);
   if (typeof module === "object" && module.exports) {
     module.exports = exportsObj;
   }
   root.DoxtrPrezZoom = exportsObj;
-})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
+
+  var G = root || (typeof window !== "undefined" ? window : globalThis);
+
+  function escapeCssIdent(val) {
+    if (G.CSS && typeof G.CSS.escape === "function") {
+      return G.CSS.escape(val);
+    }
+    return String(val).replace(/([^\w-])/g, "\\$1");
+  }
 
   function encodeD2ShapeClass(shapeId) {
     var text = String(shapeId || "").trim();
@@ -92,7 +101,8 @@
     if (pct) return { percentRect: pct };
 
     var cleanId = target.charAt(0) === "#" ? target.slice(1) : target;
-    var byId = canvas.querySelector("[id='" + CSS.escape(cleanId) + "']");
+    var escId = escapeCssIdent(cleanId);
+    var byId = canvas.querySelector("[id='" + escId + "']");
     if (byId) return { element: byId };
 
     var b64 = encodeD2ShapeClass(cleanId);
@@ -106,7 +116,7 @@
       }
     }
 
-    var cell = canvas.querySelector("[data-cell-id='" + CSS.escape(cleanId) + "']");
+    var cell = canvas.querySelector("[data-cell-id='" + escId + "']");
     if (cell) return { element: cell };
 
     var lower = cleanId.toLowerCase();
@@ -283,7 +293,9 @@
       if (b.svgHtml) {
         canvas.innerHTML = b.svgHtml;
       } else if (b.imgSrc) {
-        var isDark = document.documentElement.getAttribute("data-color-scheme") === "dark";
+        var isDark =
+          document.documentElement.getAttribute("data-color-scheme") === "dark" ||
+          (document.body && document.body.classList.contains("doxtr-scheme-dark"));
         var src = isDark && b.darkImgSrc ? b.darkImgSrc : b.imgSrc;
         canvas.innerHTML = '<img src="' + src + '" alt="' + (b.label || "Diagram") + '" />';
       }

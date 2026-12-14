@@ -2,6 +2,14 @@
 
 All notable changes to `doxtr-prez` will be documented in this file.
 
+## [0.1.1] - 2026-12-14
+
+### Fixed
+- Fixed fatal UMD wrapper argument passing in `doxtr-prez-player.js` (`factory(root)`) and `doxtr-prez-zoom.js` (`ReferenceError: root is not defined`) that broke embedded Reveal initialization, toolbar button handlers, fullscreen toggling, and `:prez-link:` / `?prez=` / `#prez:` deep-linking in browsers.
+- Improved iPad / Safari touch and fullscreen reliability: `100dvh`/`100dvw` cinema sizing, `flex: 1 1 0%; min-height: 0` viewport framing so the toolbar and **Exit Fullscreen** remain visible above `env(safe-area-inset-bottom)`, `webkitRequestFullscreen` / `webkitfullscreenchange` fallback, `focus({ preventScroll: true })`, `touch-action: manipulation`, coarse-pointer hit targets, safe `readyState` seek deferral on media elements, and `hashchange` deep-link support.
+- Added `data-no-lightbox="true"` to `.doxtr-prez-shell` so host lightbox scripts do not intercept taps inside embedded slides.
+- Fixed `:scenario:`, `:step:`, and `:page:` options on `.. slide-diagram::` and `.. zoom-step::` to resolve board targets in HTML zoom tours, Beamer PDF, EPUB3, and Confluence.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

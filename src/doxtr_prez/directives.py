@@ -493,7 +493,14 @@ class SlideDiagramDirective(SphinxDirective):
         dnode["source_file"] = _note_if_local(self, source_file) if source_file else None
         dnode["format"] = _detect_diagram_format(source_file, self.options.get("format"))
         dnode["diagram_id"] = self.options.get("diagram-id", "")
-        dnode["board"] = self.options.get("board") or self.options.get("layer") or ""
+        dnode["board"] = (
+            self.options.get("board")
+            or self.options.get("layer")
+            or self.options.get("scenario")
+            or self.options.get("step")
+            or self.options.get("page")
+            or ""
+        )
         dnode["scenario"] = self.options.get("scenario", "")
         dnode["step"] = self.options.get("step", "")
         dnode["page"] = self.options.get("page", "")
@@ -552,7 +559,14 @@ class ZoomStepDirective(SphinxDirective):
 
     def run(self) -> list[nodes.Node]:
         znode = prez_zoom_step_node()
-        znode["board"] = self.options.get("board") or self.options.get("layer") or ""
+        znode["board"] = (
+            self.options.get("board")
+            or self.options.get("layer")
+            or self.options.get("scenario")
+            or self.options.get("step")
+            or self.options.get("page")
+            or ""
+        )
         znode["scenario"] = self.options.get("scenario", "")
         znode["step"] = self.options.get("step", "")
         znode["page"] = self.options.get("page", "")

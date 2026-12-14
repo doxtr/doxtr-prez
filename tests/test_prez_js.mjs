@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const player = require("../src/doxtr_prez/static/doxtr-prez-player.js");
 const zoom = require("../src/doxtr_prez/static/doxtr-prez-zoom.js");
 
@@ -70,4 +75,202 @@ test("breadcrumb stack push and pop maintain clean navigation hierarchy", () => 
   stack = zoom.popBreadcrumb(stack);
   assert.equal(stack.length, 1);
   assert.equal(stack[0].boardId, "root");
+});
+
+test("browser UMD bootAll initializes Reveal, wires buttons, fullscreen & deep-links without ReferenceError", () => {
+  function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+      add: (...xs) => xs.forEach((x) => set.add(x)),
+      remove: (...xs) => xs.forEach((x) => set.delete(x)),
+      toggle: (x) => {
+        if (set.has(x)) {
+          set.delete(x);
+          return false;
+        }
+        set.add(x);
+        return true;
+      },
+      contains: (x) => set.has(x),
+    };
+  }
+
+  function makeEl(tag, attrs = {}, cls = []) {
+    const listeners = {};
+    const attrMap = new Map(Object.entries(attrs));
+    const el = {
+      tagName: tag.toUpperCase(),
+      classList: makeClassList(cls),
+      style: { getPropertyValue: () => "16 / 9" },
+      textContent: "",
+      innerHTML: "",
+      children: [],
+      _attrs: attrMap,
+      getAttribute: (k) => (attrMap.has(k) ? attrMap.get(k) : null),
+      setAttribute: (k, v) => attrMap.set(k, String(v)),
+      hasAttribute: (k) => attrMap.has(k),
+      addEventListener: (ev, fn) => {
+        listeners[ev] = listeners[ev] || [];
+        listeners[ev].push(fn);
+      },
+      dispatch: (evName, evObj = {}) => {
+        const list = listeners[evName] || [];
+        const event = {
+          preventDefault: () => {},
+          target: el,
+          ...evObj,
+        };
+        list.forEach((fn) => fn.call(el, event));
+      },
+      focus: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    return el;
+  }
+
+  const prevBtn = makeEl("button");
+  const nextBtn = makeEl("button");
+  const overviewBtn = makeEl("button");
+  const notesBtn = makeEl("button");
+  const fsBtn = makeEl("button");
+  const linkBtn = makeEl("button");
+  const counterEl = makeEl("span");
+  const notesDrawer = makeEl("div", {}, ["doxtr-prez-notes-drawer"]);
+  const toastEl = makeEl("div", {}, ["doxtr-prez-cinema-toast"]);
+  const deckEl = makeEl("div", {}, ["reveal", "doxtr-prez-deck"]);
+  const inlineLink = makeEl("a", { "data-prez-target": "demo-deck", "data-prez-slide": "2.1" }, [
+    "doxtr-prez-link",
+  ]);
+
+  const shell = makeEl(
+    "div",
+    {
+      "data-prez-id": "demo-deck",
+      "data-prez-transition": "slide",
+      "data-prez-speed": "default",
+      "data-prez-bg-transition": "fade",
+      "data-prez-controls": "true",
+      "data-prez-progress": "true",
+      "data-prez-slide-number": "true",
+    },
+    ["doxtr-prez-shell"]
+  );
+  shell.querySelector = (sel) => {
+    const map = {
+      ".doxtr-prez-deck": deckEl,
+      "[data-prez-action='prev']": prevBtn,
+      "[data-prez-action='next']": nextBtn,
+      "[data-prez-action='overview']": overviewBtn,
+      "[data-prez-action='notes']": notesBtn,
+      "[data-prez-action='fullscreen']": fsBtn,
+      "[data-prez-action='copy-link']": linkBtn,
+      ".doxtr-prez-counter": counterEl,
+      ".doxtr-prez-notes-drawer": notesDrawer,
+      ".doxtr-prez-cinema-toast": toastEl,
+    };
+    return map[sel] || null;
+  };
+  shell.querySelectorAll = () => [];
+
+  const calls = [];
+  let slideIdx = { h: 0, v: 0 };
+  function FakeReveal(el, cfg) {
+    calls.push({ type: "newReveal", el, touch: cfg.touch });
+    return {
+      isReady: () => true,
+      initialize: () => Promise.resolve(),
+      on: () => {},
+      next: () => {
+        slideIdx.h += 1;
+        calls.push({ type: "next" });
+      },
+      prev: () => {
+        slideIdx.h = Math.max(0, slideIdx.h - 1);
+        calls.push({ type: "prev" });
+      },
+      slide: (h, v) => {
+        slideIdx = { h, v };
+        calls.push({ type: "slide", h, v });
+      },
+      toggleOverview: () => calls.push({ type: "overview" }),
+      layout: () => calls.push({ type: "layout" }),
+      getIndices: () => slideIdx,
+      getTotalSlides: () => 5,
+      getCurrentSlide: () => null,
+    };
+  }
+
+  const docListeners = {};
+  const fakeDoc = {
+    readyState: "loading",
+    documentElement: { classList: makeClassList(), getAttribute: () => "light" },
+    body: { classList: makeClassList() },
+    fullscreenElement: null,
+    webkitFullscreenElement: null,
+    addEventListener: (ev, fn) => {
+      docListeners[ev] = docListeners[ev] || [];
+      docListeners[ev].push(fn);
+    },
+    querySelectorAll: (sel) => {
+      if (sel === ".doxtr-prez-shell[data-prez-id]") return [shell];
+      if (sel === "a.doxtr-prez-link[data-prez-target]") return [inlineLink];
+      return [];
+    },
+  };
+
+  const ctx = {
+    Reveal: FakeReveal,
+    RevealNotes: function FakeNotes() {},
+    ResizeObserver: function FakeRO() {
+      this.observe = () => {};
+    },
+    CSS: { escape: (x) => x },
+    document: fakeDoc,
+    location: { href: "https://example.org/prez.html", search: "", hash: "" },
+    history: { replaceState: () => {} },
+    navigator: {},
+    requestAnimationFrame: (fn) => fn(),
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    URL,
+    URLSearchParams,
+    console,
+  };
+  ctx.window = ctx;
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+
+  const zoomSrc = fs.readFileSync(
+    path.resolve(__dirname, "../src/doxtr_prez/static/doxtr-prez-zoom.js"),
+    "utf8"
+  );
+  const playerSrc = fs.readFileSync(
+    path.resolve(__dirname, "../src/doxtr_prez/static/doxtr-prez-player.js"),
+    "utf8"
+  );
+  vm.runInContext(zoomSrc, ctx);
+  vm.runInContext(playerSrc, ctx);
+
+  // Trigger DOMContentLoaded
+  (docListeners.DOMContentLoaded || []).forEach((fn) => fn());
+
+  assert.ok(shell._prezDeck, "shell._prezDeck should be initialized");
+  nextBtn.dispatch("click");
+  assert.equal(slideIdx.h, 1);
+  prevBtn.dispatch("click");
+  assert.equal(slideIdx.h, 0);
+  overviewBtn.dispatch("click");
+  assert.ok(calls.some((c) => c.type === "overview"));
+  notesBtn.dispatch("click");
+  assert.equal(notesDrawer.classList.contains("is-open"), true);
+  fsBtn.dispatch("click");
+  assert.equal(shell.classList.contains("is-cinema"), true);
+  fsBtn.dispatch("click");
+  assert.equal(shell.classList.contains("is-cinema"), false);
+  inlineLink.dispatch("click");
+  assert.deepEqual(slideIdx, { h: 2, v: 1 });
+  assert.equal(shell.classList.contains("is-cinema"), true);
 });

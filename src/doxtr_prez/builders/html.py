@@ -190,6 +190,7 @@ def visit_deck_html(self: Any, node: prez_deck_node) -> None:
     self.body.append(
         f'<div id="prez-{deck_id}" class="{cls_str}" tabindex="0" '
         f'role="region" aria-label="{html.escape(title)}" '
+        f'data-no-lightbox="true" '
         f'data-prez-id="{deck_id}" '
         f'data-prez-layout="{html.escape(theme_ctx.layout_family)}" '
         f'data-prez-scheme="{html.escape(scheme)}" '

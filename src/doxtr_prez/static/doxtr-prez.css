@@ -1,0 +1,762 @@
+/* ==========================================================================
+   doxtr-prez: Theme-aware embedded & fullscreen Reveal.js v5 styling
+   Scoped strictly to .doxtr-prez-shell so host Sphinx themes are untouched.
+   ========================================================================== */
+
+html.doxtr-prez-scroll-lock,
+body.doxtr-prez-scroll-lock {
+  overflow: hidden !important;
+}
+
+.doxtr-prez-shell {
+  --prez-bg: var(--dd-surface, #f8fafc);
+  --prez-page: var(--dd-bg, #ffffff);
+  --prez-fg: var(--dd-text, #18181b);
+  --prez-muted: var(--dd-text-muted, #52525b);
+  --prez-primary: var(--dd-primary, #2a1f4d);
+  --prez-on-primary: var(--dd-on-primary, #ffffff);
+  --prez-secondary: var(--dd-secondary, #e07a35);
+  --prez-accent: var(--dd-accent, #6e3ec4);
+  --prez-border: var(--dd-border, #cbd5e1);
+  --prez-link: var(--dd-link, #2563eb);
+  --prez-code-bg: var(--dd-code-bg, #f1f5f9);
+  --prez-code-fg: var(--dd-code-fg, #0f172a);
+  --prez-surface-alt: var(--dd-surface-alt, #eef2f7);
+  --prez-font-body: var(--dd-font-sans, system-ui, -apple-system, sans-serif);
+  --prez-font-heading: var(--dd-font-heading, var(--dd-font-sans, system-ui, sans-serif));
+  --prez-font-mono: var(--dd-font-mono, ui-monospace, SFMono-Regular, monospace);
+  --prez-radius: var(--doxtr-radius, 12px);
+  --prez-aspect: 16 / 9;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  margin: 1.5rem 0;
+  border: 1px solid var(--prez-border);
+  border-radius: var(--prez-radius);
+  background: var(--prez-bg);
+  color: var(--prez-fg);
+  overflow: hidden;
+  box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.22);
+  outline: none;
+}
+
+.doxtr-prez-shell:focus-visible {
+  box-shadow: 0 0 0 3px var(--prez-accent), 0 10px 28px -12px rgba(15, 23, 42, 0.25);
+}
+
+.doxtr-prez-shell[data-prez-scheme="dark"] {
+  --prez-bg: #1f2230;
+  --prez-page: #16161e;
+  --prez-fg: #f4f4f5;
+  --prez-muted: #a1a1aa;
+  --prez-surface-alt: #2a2e3f;
+  --prez-border: #3f455e;
+  --prez-code-bg: #11131c;
+  --prez-code-fg: #e2e8f0;
+}
+
+.doxtr-prez-shell[data-prez-scheme="light"] {
+  --prez-bg: #f8fafc;
+  --prez-page: #ffffff;
+  --prez-fg: #18181b;
+  --prez-muted: #52525b;
+  --prez-surface-alt: #eef2f7;
+  --prez-border: #cbd5e1;
+  --prez-code-bg: #f1f5f9;
+  --prez-code-fg: #0f172a;
+}
+
+/* Cinema & Native Fullscreen Mode */
+.doxtr-prez-shell.is-cinema,
+.doxtr-prez-shell:fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  z-index: 99999 !important;
+  background: var(--prez-page) !important;
+}
+
+.doxtr-prez-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--prez-aspect);
+  min-height: 320px;
+  max-height: 76vh;
+  overflow: hidden;
+  background: var(--prez-bg);
+}
+
+.doxtr-prez-shell.is-cinema .doxtr-prez-viewport,
+.doxtr-prez-shell:fullscreen .doxtr-prez-viewport {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+/* Reveal.js Theme Bridge (no stock white/black theme CSS loaded) */
+.doxtr-prez-shell .doxtr-prez-deck.reveal {
+  width: 100% !important;
+  height: 100% !important;
+  background: var(--prez-bg);
+  color: var(--prez-fg);
+  font-family: var(--prez-font-body);
+  font-size: 28px;
+  font-weight: 400;
+  --r-background-color: var(--prez-bg);
+  --r-main-font: var(--prez-font-body);
+  --r-main-font-size: 28px;
+  --r-main-color: var(--prez-fg);
+  --r-block-margin: 16px;
+  --r-heading-margin: 0 0 18px 0;
+  --r-heading-font: var(--prez-font-heading);
+  --r-heading-color: var(--prez-primary);
+  --r-heading-line-height: 1.15;
+  --r-heading-letter-spacing: -0.015em;
+  --r-heading-text-transform: none;
+  --r-heading-font-weight: 700;
+  --r-code-font: var(--prez-font-mono);
+  --r-link-color: var(--prez-link);
+  --r-link-color-hover: var(--prez-accent);
+  --r-selection-background-color: var(--prez-accent);
+  --r-selection-color: var(--prez-on-primary);
+}
+
+.doxtr-prez-deck.reveal .slides {
+  text-align: left;
+}
+
+.doxtr-prez-shell .doxtr-prez-deck.reveal .slides section {
+  box-sizing: border-box;
+  padding: 36px 48px;
+  height: 100%;
+  color: inherit;
+  font-family: var(--prez-slide-font-body, var(--prez-font-body));
+}
+
+.doxtr-prez-deck.reveal .slides section h1,
+.doxtr-prez-deck.reveal .slides section h2,
+.doxtr-prez-deck.reveal .slides section h3 {
+  font-family: var(--prez-slide-font-heading, var(--prez-font-heading));
+  color: var(--prez-primary);
+  margin: 0 0 0.55em 0;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-shadow: none;
+  word-wrap: break-word;
+}
+
+.doxtr-prez-deck.reveal .slides section h2.doxtr-prez-slide-title {
+  font-size: 1.55em;
+  padding-bottom: 0.24em;
+  border-bottom: 3px solid var(--prez-secondary);
+}
+
+.doxtr-prez-deck.reveal .slides section p,
+.doxtr-prez-deck.reveal .slides section li {
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+.doxtr-prez-deck.reveal .slides section ul,
+.doxtr-prez-deck.reveal .slides section ol {
+  display: block;
+  margin: 0.4em 0 0.6em 1.2em;
+}
+
+.doxtr-prez-deck.reveal .slides section pre,
+.doxtr-prez-deck.reveal .slides section code {
+  font-family: var(--prez-slide-font-mono, var(--prez-font-mono));
+}
+
+.doxtr-prez-deck.reveal .slides section div.highlight pre,
+.doxtr-prez-deck.reveal .slides section pre.literal-block {
+  font-size: 0.62em;
+  line-height: 1.45;
+  padding: 0.85em 1em;
+  border-radius: 8px;
+  border: 1px solid var(--prez-border);
+  background: var(--prez-code-bg);
+  color: var(--prez-code-fg);
+  box-shadow: none;
+}
+
+.doxtr-prez-deck.reveal .slides section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.7em;
+  margin: 0.5em 0;
+}
+
+.doxtr-prez-deck.reveal .slides section table th {
+  background: var(--prez-primary);
+  color: var(--prez-on-primary);
+  padding: 0.45em 0.65em;
+  text-align: left;
+}
+
+.doxtr-prez-deck.reveal .slides section table td {
+  padding: 0.42em 0.65em;
+  border-bottom: 1px solid var(--prez-border);
+}
+
+.doxtr-prez-deck.reveal .controls,
+.doxtr-prez-deck.reveal .progress {
+  color: var(--prez-secondary);
+}
+
+.doxtr-prez-deck.reveal .slide-number {
+  background: color-mix(in oklab, var(--prez-primary) 82%, transparent);
+  color: var(--prez-on-primary);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+/* Slide Background Overlays & Scrims */
+.doxtr-prez-slide-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.doxtr-prez-deck.reveal .slides section > *:not(.doxtr-prez-slide-scrim):not(aside.notes) {
+  position: relative;
+  z-index: 1;
+}
+
+.doxtr-prez-deck.reveal .slides section[data-prez-has-bg="true"] h2.doxtr-prez-slide-title,
+.doxtr-prez-deck.reveal .slides section[data-prez-has-bg="true"] {
+  color: #ffffff;
+}
+
+.doxtr-prez-deck.reveal .slides section[data-prez-has-bg="true"] h2.doxtr-prez-slide-title {
+  color: #ffffff;
+  border-bottom-color: var(--prez-secondary);
+}
+
+/* Slide Layouts */
+.doxtr-prez-deck.reveal .slides section.doxtr-prez-layout-title {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.doxtr-prez-deck.reveal .slides section.doxtr-prez-layout-title h2.doxtr-prez-slide-title {
+  font-size: 2.1em;
+  border-bottom: none;
+  margin-bottom: 0.35em;
+}
+
+.doxtr-prez-deck.reveal .slides section.doxtr-prez-layout-section {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  border-left: 10px solid var(--prez-secondary);
+  padding-left: 60px;
+}
+
+.doxtr-prez-deck.reveal .slides section.doxtr-prez-layout-blank {
+  padding: 16px;
+}
+
+.doxtr-prez-deck.reveal .slides section.doxtr-prez-layout-media {
+  display: flex !important;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Doxtr Brand Layout Accents (LCARS / Grid / Atlas) */
+body[data-doxtr-brand="lcars"] .doxtr-prez-shell,
+.doxtr-prez-shell[data-prez-layout="lcars"] {
+  border-width: 2px;
+  border-left-width: 12px;
+  border-left-color: var(--dd-lcars-amber, var(--prez-secondary));
+  border-radius: 22px;
+}
+
+body[data-doxtr-brand="lcars"] .doxtr-prez-toolbar-btn,
+.doxtr-prez-shell[data-prez-layout="lcars"] .doxtr-prez-toolbar-btn {
+  border-radius: 999px;
+}
+
+body[data-doxtr-brand="grid"] .doxtr-prez-shell,
+.doxtr-prez-shell[data-prez-layout="grid"] {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--prez-border);
+}
+
+/* Columns & Boxes */
+.doxtr-prez-columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 24px;
+  align-items: start;
+  width: 100%;
+  margin: 0.45em 0;
+}
+
+.doxtr-prez-columns[data-align="center"] {
+  align-items: center;
+}
+
+.doxtr-prez-columns[data-align="bottom"] {
+  align-items: end;
+}
+
+.doxtr-prez-column {
+  min-width: 0;
+}
+
+.doxtr-prez-box {
+  border: 1px solid var(--prez-border);
+  border-left: 5px solid var(--prez-primary);
+  border-radius: 10px;
+  background: var(--prez-surface-alt);
+  padding: 0.7em 0.9em;
+  margin: 0.45em 0;
+}
+
+.doxtr-prez-box-title {
+  font-family: var(--prez-font-heading);
+  font-weight: 700;
+  font-size: 0.88em;
+  color: var(--prez-primary);
+  margin-bottom: 0.35em;
+}
+
+.doxtr-prez-box--primary { border-left-color: var(--dd-primary, #2a1f4d); }
+.doxtr-prez-box--secondary { border-left-color: var(--dd-secondary, #e07a35); }
+.doxtr-prez-box--info {
+  border-left-color: var(--dd-info, #2563eb);
+  background: var(--dd-tint-info, var(--prez-surface-alt));
+}
+.doxtr-prez-box--success {
+  border-left-color: var(--dd-success, #15803d);
+  background: var(--dd-tint-success, var(--prez-surface-alt));
+}
+.doxtr-prez-box--warning {
+  border-left-color: var(--dd-warning, #b45309);
+  background: var(--dd-tint-warning, var(--prez-surface-alt));
+}
+.doxtr-prez-box--danger {
+  border-left-color: var(--dd-danger, #b91c1c);
+  background: var(--dd-tint-danger, var(--prez-surface-alt));
+}
+
+/* Custom Transitions (flip + blur) */
+.doxtr-prez-deck.reveal .slides section[data-transition*="flip"] {
+  backface-visibility: hidden;
+  transition: transform 0.7s ease, opacity 0.7s ease;
+}
+.doxtr-prez-deck.reveal .slides section[data-transition*="flip"].past {
+  transform: rotateY(-180deg);
+  opacity: 0;
+}
+.doxtr-prez-deck.reveal .slides section[data-transition*="flip"].future {
+  transform: rotateY(180deg);
+  opacity: 0;
+}
+.doxtr-prez-deck.reveal .slides section[data-transition*="blur"] {
+  transition: filter 0.65s ease, opacity 0.65s ease;
+}
+.doxtr-prez-deck.reveal .slides section[data-transition*="blur"].past,
+.doxtr-prez-deck.reveal .slides section[data-transition*="blur"].future {
+  filter: blur(14px);
+  opacity: 0;
+}
+
+/* Typography & Kinetic Text Effects */
+.doxtr-prez-fx {
+  display: inline-block;
+}
+
+.doxtr-prez-text {
+  margin: 0.35em 0;
+}
+
+.doxtr-prez-fx--gradient {
+  background: linear-gradient(120deg, var(--prez-primary), var(--prez-secondary), var(--prez-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  font-weight: 800;
+}
+
+.doxtr-prez-fx--highlight {
+  background: color-mix(in oklab, var(--prez-secondary) 28%, transparent);
+  padding: 0.08em 0.34em;
+  border-radius: 6px;
+}
+
+.doxtr-prez-fx--outline {
+  color: transparent !important;
+  -webkit-text-stroke: 1.5px var(--prez-primary);
+  font-weight: 800;
+}
+
+.doxtr-prez-fx--glow {
+  text-shadow: 0 0 18px color-mix(in oklab, var(--prez-accent) 65%, transparent);
+}
+
+.doxtr-prez-fx--shadow {
+  text-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+}
+
+.doxtr-prez-fx--badge {
+  padding: 0.14em 0.55em;
+  border-radius: 999px;
+  font-size: 0.78em;
+  font-weight: 700;
+  background: var(--prez-primary);
+  color: var(--prez-on-primary);
+}
+
+.doxtr-prez-fx--fit {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.doxtr-prez-fx--strike {
+  text-decoration: line-through;
+  text-decoration-thickness: 2.5px;
+  text-decoration-color: var(--dd-danger, #b91c1c);
+}
+
+.doxtr-prez-fx--blur-in {
+  animation: doxtrPrezBlurIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.doxtr-prez-fx--pulse {
+  animation: doxtrPrezPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes doxtrPrezBlurIn {
+  from { filter: blur(10px); opacity: 0; transform: translateY(8px); }
+  to { filter: blur(0); opacity: 1; transform: translateY(0); }
+}
+
+@keyframes doxtrPrezPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.03); }
+}
+
+.doxtr-prez-size-xs { font-size: 0.65em; }
+.doxtr-prez-size-sm { font-size: 0.8em; }
+.doxtr-prez-size-md { font-size: 1em; }
+.doxtr-prez-size-lg { font-size: 1.25em; }
+.doxtr-prez-size-xl { font-size: 1.55em; }
+.doxtr-prez-size-2xl { font-size: 1.95em; }
+.doxtr-prez-size-3xl { font-size: 2.4em; }
+.doxtr-prez-size-4xl { font-size: 3em; }
+
+/* Media (Video, Audio, YouTube) */
+.doxtr-prez-media {
+  margin: 0.45em 0;
+  text-align: center;
+}
+
+.doxtr-prez-media video {
+  max-width: 100%;
+  max-height: 520px;
+  border-radius: 10px;
+  border: 1px solid var(--prez-border);
+  background: #000;
+}
+
+.doxtr-prez-media audio {
+  width: min(560px, 100%);
+}
+
+.doxtr-prez-youtube-frame {
+  position: relative;
+  width: min(860px, 100%);
+  margin: 0 auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--prez-border);
+  background: #09090b;
+}
+
+.doxtr-prez-youtube-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.doxtr-prez-youtube-facade {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #18181b, var(--prez-primary));
+  cursor: pointer;
+  border: 0;
+  font: inherit;
+}
+
+.doxtr-prez-youtube-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 48px;
+  border-radius: 14px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 22px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.doxtr-prez-media-caption {
+  margin-top: 0.4em;
+  font-size: 0.68em;
+  color: var(--prez-muted);
+}
+
+/* Interactive Diagram Layer-Zoom Stage */
+.doxtr-prez-diagram-stage {
+  position: relative;
+  width: 100%;
+  height: 460px;
+  max-height: 62vh;
+  border: 1px solid var(--prez-border);
+  border-radius: 10px;
+  background: var(--prez-page);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.doxtr-prez-shell.is-cinema .doxtr-prez-diagram-stage,
+.doxtr-prez-shell:fullscreen .doxtr-prez-diagram-stage {
+  height: 540px;
+  max-height: 68vh;
+}
+
+.doxtr-prez-diagram-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--prez-border);
+  background: var(--prez-surface-alt);
+  font-size: 13px;
+  z-index: 4;
+}
+
+.doxtr-prez-crumb-btn,
+.doxtr-prez-board-pill {
+  appearance: none;
+  border: 1px solid var(--prez-border);
+  background: var(--prez-page);
+  color: var(--prez-fg);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.doxtr-prez-board-pill.is-active,
+.doxtr-prez-crumb-btn.is-active {
+  background: var(--prez-primary);
+  color: var(--prez-on-primary);
+  border-color: var(--prez-primary);
+}
+
+.doxtr-prez-diagram-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.doxtr-prez-diagram-canvas {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: 0 0;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  will-change: transform;
+}
+
+.doxtr-prez-diagram-canvas svg {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+.doxtr-prez-diagram-canvas img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.doxtr-prez-diagram-canvas [data-prez-board],
+.doxtr-prez-diagram-canvas [data-d2-board] {
+  cursor: zoom-in;
+}
+
+.doxtr-prez-diagram-canvas [data-prez-board]:hover,
+.doxtr-prez-diagram-canvas [data-d2-board]:hover {
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--prez-secondary) 60%, transparent));
+}
+
+.doxtr-prez-zoom-caption {
+  padding: 6px 12px;
+  border-top: 1px solid var(--prez-border);
+  background: var(--prez-surface-alt);
+  color: var(--prez-fg);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Player Toolbar & Speaker Notes Drawer */
+.doxtr-prez-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--prez-border);
+  background: var(--prez-surface-alt);
+  font-family: var(--prez-font-body);
+  font-size: 13px;
+  z-index: 6;
+}
+
+.doxtr-prez-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.doxtr-prez-toolbar-title {
+  font-weight: 700;
+  color: var(--prez-primary);
+  margin-right: 4px;
+}
+
+.doxtr-prez-counter {
+  font-variant-numeric: tabular-nums;
+  color: var(--prez-muted);
+  min-width: 44px;
+  text-align: center;
+}
+
+.doxtr-prez-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--prez-border);
+  border-radius: 6px;
+  background: var(--prez-page);
+  color: var(--prez-fg);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.doxtr-prez-toolbar-btn:hover {
+  border-color: var(--prez-primary);
+  color: var(--prez-primary);
+}
+
+.doxtr-prez-toolbar-btn--primary {
+  background: var(--prez-primary);
+  color: var(--prez-on-primary);
+  border-color: var(--prez-primary);
+}
+
+.doxtr-prez-toolbar-btn--primary:hover {
+  background: var(--prez-accent);
+  color: var(--prez-on-primary);
+}
+
+.doxtr-prez-notes-drawer {
+  display: none;
+  padding: 10px 14px;
+  border-top: 1px solid var(--prez-border);
+  background: var(--prez-page);
+  color: var(--prez-fg);
+  font-size: 14px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.doxtr-prez-notes-drawer.is-open {
+  display: block;
+}
+
+.doxtr-prez-cinema-toast {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  color: #ffffff;
+  font-size: 12px;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.doxtr-prez-cinema-toast.is-visible {
+  opacity: 1;
+}
+
+/* Inline :prez-link: badge */
+a.doxtr-prez-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  font-weight: 600;
+}
+
+a.doxtr-prez-link::before {
+  content: "▶";
+  font-size: 0.78em;
+  color: var(--dd-secondary, #e07a35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doxtr-prez-diagram-canvas,
+  .doxtr-prez-deck.reveal .slides section,
+  .doxtr-prez-fx--blur-in,
+  .doxtr-prez-fx--pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+}

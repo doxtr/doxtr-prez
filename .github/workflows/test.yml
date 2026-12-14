@@ -1,0 +1,82 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-amd64' || 'ubuntu-latest' }}
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install build tools
+        run: python -m pip install --upgrade pip build
+
+      - name: Build package
+        run: python -m build
+
+      - name: Install package with all extras and theme test deps
+        run: |
+          pip install -e ".[all,dev]"
+          pip install doxtr-theme-aubergine doxtr-theme-solarized doxtr-theme-grid doxtr-theme-lcars
+
+      - name: Install d2 v0.9.0
+        run: |
+          D2_VERSION=v0.9.0
+          ARCH=$(uname -m)
+          case "$ARCH" in
+            x86_64) D2_ARCH=amd64 ;;
+            aarch64|arm64) D2_ARCH=arm64 ;;
+            *) echo "Unsupported arch: $ARCH" >&2; exit 1 ;;
+          esac
+          TARBALL="d2-${D2_VERSION}-linux-${D2_ARCH}.tar.gz"
+          curl -fsSLO "https://github.com/terrastruct/d2/releases/download/${D2_VERSION}/${TARBALL}"
+          tar -xzf "${TARBALL}"
+          mkdir -p "$RUNNER_TEMP/d2-bin"
+          install -m 0755 "d2-${D2_VERSION}/bin/d2" "$RUNNER_TEMP/d2-bin/d2"
+          echo "$RUNNER_TEMP/d2-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/d2-bin/d2" --version
+
+      - name: Install Graphviz (best effort)
+        run: |
+          if command -v apt-get >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz || true
+          fi
+
+      - name: Verify package import
+        run: python -c "import click, rich, doxtr_prez; print('doxtr_prez', doxtr_prez.__version__)"
+
+      - name: Check circular imports
+        run: python scripts/check_imports.py
+
+      - name: Check formatting
+        run: ruff format --check src tests
+
+      - name: Lint with ruff
+        run: ruff check src tests
+
+      - name: Type check with mypy
+        run: mypy src
+
+      - name: Run JS unit tests
+        run: node --test tests/test_prez_js.mjs
+
+      - name: Run pytest
+        run: pytest tests/

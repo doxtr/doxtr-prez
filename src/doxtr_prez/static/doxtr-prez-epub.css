@@ -1,0 +1,199 @@
+/* ==========================================================================
+   doxtr-prez-epub.css: Reflow-safe, zero-JS EPUB3 presentation styling.
+   Uses only EPUB3-compatible CSS selectors and hex color fallbacks.
+   ========================================================================== */
+
+.doxtr-prez-epub-deck {
+  margin: 1.2em 0;
+  padding: 0;
+}
+
+.doxtr-prez-epub-header {
+  border: 1px solid #cbd5e1;
+  border: 1px solid var(--dd-border, #cbd5e1);
+  border-left: 5px solid #2a1f4d;
+  border-left: 5px solid var(--dd-primary, #2a1f4d);
+  background: #f8fafc;
+  background: var(--dd-surface, #f8fafc);
+  color: #18181b;
+  color: var(--dd-text, #18181b);
+  padding: 0.75em 1em;
+  margin-bottom: 1em;
+}
+
+.doxtr-prez-epub-title {
+  font-size: 1.15em;
+  font-weight: 700;
+  color: #2a1f4d;
+  color: var(--dd-primary, #2a1f4d);
+  margin: 0 0 0.2em 0;
+}
+
+.doxtr-prez-epub-meta {
+  font-size: 0.85em;
+  color: #52525b;
+  color: var(--dd-text-muted, #52525b);
+  margin: 0;
+}
+
+.doxtr-prez-epub-slide {
+  border: 1px solid #cbd5e1;
+  border: 1px solid var(--dd-border, #cbd5e1);
+  border-radius: 6px;
+  background: #ffffff;
+  background: var(--dd-bg, #ffffff);
+  color: #18181b;
+  color: var(--dd-text, #18181b);
+  padding: 0.9em 1em;
+  margin: 0 0 1em 0;
+  page-break-inside: avoid;
+}
+
+.doxtr-prez-epub-slide-head {
+  border-bottom: 2px solid #e07a35;
+  border-bottom: 2px solid var(--dd-secondary, #e07a35);
+  padding-bottom: 0.35em;
+  margin-bottom: 0.65em;
+}
+
+.doxtr-prez-epub-slide-num {
+  font-size: 0.78em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #e07a35;
+  color: var(--dd-secondary, #e07a35);
+}
+
+.doxtr-prez-epub-slide-title {
+  font-size: 1.08em;
+  font-weight: 700;
+  color: #2a1f4d;
+  color: var(--dd-primary, #2a1f4d);
+  margin: 0.15em 0 0 0;
+}
+
+.doxtr-prez-epub-box {
+  border: 1px solid #cbd5e1;
+  border: 1px solid var(--dd-border, #cbd5e1);
+  border-left: 4px solid #2a1f4d;
+  border-left: 4px solid var(--dd-primary, #2a1f4d);
+  background: #eef2f7;
+  background: var(--dd-surface-alt, #eef2f7);
+  padding: 0.6em 0.8em;
+  margin: 0.6em 0;
+}
+
+.doxtr-prez-epub-notes {
+  border-top: 1px dashed #cbd5e1;
+  border-top: 1px dashed var(--dd-border, #cbd5e1);
+  margin-top: 0.7em;
+  padding-top: 0.5em;
+  font-size: 0.88em;
+  color: #52525b;
+  color: var(--dd-text-muted, #52525b);
+}
+
+.doxtr-prez-epub-media {
+  border: 1px solid #cbd5e1;
+  border: 1px solid var(--dd-border, #cbd5e1);
+  background: #f8fafc;
+  background: var(--dd-surface, #f8fafc);
+  padding: 0.6em 0.8em;
+  margin: 0.6em 0;
+}
+
+.doxtr-prez-epub-diagram {
+  margin: 0.6em 0;
+  text-align: center;
+}
+
+.doxtr-prez-epub-diagram img {
+  max-width: 100%;
+  height: auto;
+}
+
+.doxtr-prez-epub-caption {
+  font-size: 0.85em;
+  color: #52525b;
+  color: var(--dd-text-muted, #52525b);
+  margin-top: 0.35em;
+}
+
+.doxtr-prez-epub-cols {
+  margin: 0.5em 0;
+}
+
+.doxtr-prez-epub-col {
+  margin-bottom: 0.5em;
+}
+
+.doxtr-prez-fx-badge {
+  font-weight: 700;
+  padding: 0.1em 0.45em;
+  border-radius: 999px;
+  background: #2a1f4d;
+  background: var(--dd-primary, #2a1f4d);
+  color: #ffffff;
+  color: var(--dd-on-primary, #ffffff);
+}
+
+.doxtr-prez-fx-highlight {
+  background: #fffbeb;
+  background: var(--dd-tint-warning, #fffbeb);
+  padding: 0.05em 0.25em;
+}
+
+.doxtr-prez-fx-strike {
+  text-decoration: line-through;
+}
+
+/* Dark Mode (Generic + Standalone Apple Books Selectors) */
+@media (prefers-color-scheme: dark) {
+  .doxtr-prez-epub-header,
+  .doxtr-prez-epub-slide,
+  .doxtr-prez-epub-media {
+    background: #1f2230;
+    background: var(--dd-surface, #1f2230);
+    color: #f4f4f5;
+    color: var(--dd-text, #f4f4f5);
+    border-color: #3f455e;
+    border-color: var(--dd-border, #3f455e);
+  }
+  .doxtr-prez-epub-box {
+    background: #2a2e3f;
+    background: var(--dd-surface-alt, #2a2e3f);
+    border-color: #3f455e;
+    border-color: var(--dd-border, #3f455e);
+  }
+}
+
+:root[__ibooks_internal_theme*="Night"] .doxtr-prez-epub-slide {
+  background: #1f2230;
+  color: #f4f4f5;
+  border-color: #3f455e;
+}
+
+:root[__ibooks_internal_theme*="Dark"] .doxtr-prez-epub-slide {
+  background: #1f2230;
+  color: #f4f4f5;
+  border-color: #3f455e;
+}
+
+:root[__ibooks_internal_theme*="Gray"] .doxtr-prez-epub-slide {
+  background: #2a2e3f;
+  color: #f4f4f5;
+  border-color: #3f455e;
+}
+
+:root[__ibooks_internal_theme*="Black"] .doxtr-prez-epub-slide {
+  background: #11131c;
+  color: #f4f4f5;
+  border-color: #3f455e;
+}
+
+:root[__ibooks_internal_theme*="Quiet"] .doxtr-prez-epub-slide {
+  background: #1f2230;
+  color: #f4f4f5;
+  border-color: #3f455e;
+}

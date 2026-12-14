@@ -1,0 +1,48 @@
+\documentclass[aspectratio=<< aspect_code >>,11pt]{beamer}
+\usepackage{beamerthemedoxtr}
+
+\title{<< title_tex >>}
+<% if subtitle_tex %>
+\subtitle{<< subtitle_tex >>}
+<% endif %>
+<% if author_tex %>
+\author{<< author_tex >>}
+<% endif %>
+\date{}
+
+\begin{document}
+<% for frame in frames %>
+<% if frame.bg_image_tex or frame.bg_color_rgb %>
+{
+<% if frame.bg_color_rgb %>
+\definecolor{doxtrSlideBgCustom}{rgb}{<< frame.bg_color_rgb >>}
+\setbeamercolor{background canvas}{bg=doxtrSlideBgCustom}
+\setbeamercolor{normal text}{fg=white,bg=doxtrSlideBgCustom}
+\usebeamercolor[fg]{normal text}
+<% endif %>
+<% if frame.bg_image_tex %>
+\usebackgroundtemplate{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[at=(current page.center)] {\includegraphics[width=\paperwidth,height=\paperheight]{<< frame.bg_image_tex >>}};
+    \fill[black,opacity=<< frame.bg_scrim_opacity >>] (current page.south west) rectangle (current page.north east);
+  \end{tikzpicture}%
+}
+\setbeamercolor{normal text}{fg=white}
+\usebeamercolor[fg]{normal text}
+<% endif %>
+<% endif %>
+\begin{frame}<% if frame.fragile %>[fragile<% if frame.plain %>,plain<% endif %>]<% elif frame.plain %>[plain]<% endif %>{<< frame.title_tex >>}<% if frame.subtitle_tex %>
+  \framesubtitle{<< frame.subtitle_tex >>}<% endif %>
+<% if frame.transition_cmd %>
+  << frame.transition_cmd >>
+<% endif %>
+<< frame.body_tex >>
+<% if frame.note_tex %>
+  \note{<< frame.note_tex >>}
+<% endif %>
+\end{frame}
+<% if frame.bg_image_tex or frame.bg_color_rgb %>
+}
+<% endif %>
+<% endfor %>
+\end{document}

@@ -6,11 +6,23 @@ import base64
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 
 from doxtr_prez.diagrams.dispatcher import compile_slide_diagram
-from doxtr_prez.diagrams.drawio_adapter import inspect_drawio_file
+from doxtr_prez.diagrams.drawio_adapter import (
+    _has_live_display,
+    compile_drawio_diagram,
+    inspect_drawio_file,
+)
+from doxtr_prez.diagrams.models import DiagramBoard, DiagramBundle
+from doxtr_prez.diagrams.other_adapters import (
+    compile_graphviz_diagram,
+    compile_mermaid_diagram,
+    compile_plantuml_diagram,
+    convert_svg_to_pdf,
+)
 from doxtr_prez.diagrams.svg_crop import (
     apply_svg_layer_visibility,
     crop_svg_to_focus,
@@ -148,3 +160,165 @@ def test_graphviz_and_svg_compilation(tmp_path: Path, sample_assets: dict[str, P
         svg_node, builder=builder, config=builder.config, theme_ctx=theme_ctx, target_format="html"
     )
     assert svg_bundle.boards and "display:none" in svg_bundle.boards[0].svg_text
+
+
+def test_svg_primitives_models_and_mocked_diagram_adapters(
+    tmp_path: Path, sample_assets: dict[str, Path]
+) -> None:
+    """Exercise draw.io, Mermaid, PlantUML, SVG crop shapes, and DiagramBundle lookup portably."""
+    # SVG geometry & fallback paths
+    assert parse_svg_viewbox("<not-xml") == (0.0, 0.0, 800.0, 600.0)
+    assert parse_percent_rect("bad") is None
+    assert parse_percent_rect("-1,0,50,50") is None
+    assert parse_percent_rect("10,10,20,30") == (0.1, 0.1, 0.2, 0.3)
+
+    shapes_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">'
+        '<g id="circle-grp"><circle cx="100" cy="100" r="30"/></g>'
+        '<g id="poly-grp"><polygon points="200,50 280,50 240,120"/></g>'
+        '<g id="path-grp"><path d="M 300 100 L 420 180 Z"/></g>'
+        '<g id="txt-grp"><rect x="20" y="220" width="90" height="40"/><text>QueueWorker</text></g>'
+        "</svg>"
+    )
+    assert find_svg_target_bbox(shapes_svg, "circle-grp") == (70.0, 70.0, 60.0, 60.0)
+    assert find_svg_target_bbox(shapes_svg, "poly-grp") == (200.0, 50.0, 80.0, 70.0)
+    assert find_svg_target_bbox(shapes_svg, "path-grp") == (300.0, 100.0, 120.0, 80.0)
+    assert find_svg_target_bbox(shapes_svg, "QueueWorker") == (20.0, 220.0, 90.0, 40.0)
+    cropped_pct = crop_svg_to_focus(shapes_svg, "10%,10%,50%,50%")
+    assert "viewBox=" in cropped_pct
+
+    # DiagramBundle lookup cascade
+    b_root = DiagramBoard(board_id="root", label="Root", kind="root")
+    b_layer = DiagramBoard(board_id="pipeline/index", label="Pipeline", kind="layer")
+    bundle = DiagramBundle(
+        diagram_key="k1",
+        source_format="d2",
+        boards=[b_root, b_layer],
+        board_map={"root": b_root, "pipeline/index": b_layer},
+    )
+    assert bundle.get_board("layers.pipeline") is b_layer
+    assert bundle.get_board("nonexistent") is b_root
+
+    # Mocked draw.io compilation (SVG dual-theme + PDF) without requiring Electron binary
+    assert _has_live_display(None) is False
+    assert _has_live_display(":999") is False
+    builder = SimpleNamespace(
+        srcdir=str(sample_assets["dir"]),
+        doctreedir=str(tmp_path / "doctrees"),
+        name="html",
+        config=SimpleNamespace(doxtr_color_scheme="auto", doxtr_dark_mode=False),
+    )
+    theme_ctx = resolve_prez_theme(builder.config)
+
+    def _fake_drawio_run(args, **kwargs):
+        out_idx = args.index("--output") + 1
+        out_path = Path(args[out_idx])
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        if out_path.suffix == ".pdf":
+            out_path.write_bytes(b"%PDF-1.4\n%%EOF\n")
+        else:
+            out_path.write_text(SAMPLE_SVG, encoding="utf-8")
+        return SimpleNamespace(returncode=0, stderr=b"", stdout=b"")
+
+    with (
+        patch("doxtr_prez.diagrams.drawio_adapter.find_drawio_binary", return_value="/fake/drawio"),
+        patch("doxtr_prez.diagrams.drawio_adapter.shutil.which", return_value=None),
+        patch("doxtr_prez.diagrams.drawio_adapter.subprocess.run", side_effect=_fake_drawio_run),
+    ):
+        dio_html = compile_drawio_diagram(
+            diagram_key="diokey1234567890",
+            source_path=sample_assets["drawio"],
+            node_attrs={"page": "Overview", "layers": "Base,Overlay"},
+            builder=builder,
+            config=builder.config,
+            theme_ctx=theme_ctx,
+            cache_dir=tmp_path / "cache",
+            target_format="html",
+        )
+        assert len(dio_html.boards) == 2
+        assert dio_html.dark_asset_path and Path(dio_html.dark_asset_path).is_file()
+
+        dio_pdf = compile_drawio_diagram(
+            diagram_key="diopdf1234567890",
+            source_path=sample_assets["drawio"],
+            node_attrs={"page": "Detail"},
+            builder=builder,
+            config=builder.config,
+            theme_ctx=theme_ctx,
+            cache_dir=tmp_path / "cache",
+            target_format="pdf",
+        )
+        assert dio_pdf.pdf_path and Path(dio_pdf.pdf_path).is_file()
+
+    # Mocked Mermaid, PlantUML, Graphviz & convert_svg_to_pdf without requiring binaries
+    def _fake_which(cmd: str) -> str | None:
+        if cmd in {"mmdc", "plantuml", "dot", "rsvg-convert"}:
+            return f"/fake/{cmd}"
+        return None
+
+    def _fake_other_run(args, **kwargs):
+        exe = Path(args[0]).name
+        if exe == "mmdc":
+            out_path = Path(args[args.index("-o") + 1])
+            out_path.write_bytes(
+                b"%PDF-1.4\n%%EOF\n" if out_path.suffix == ".pdf" else SAMPLE_SVG.encode()
+            )
+            return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+        if exe == "dot":
+            out_path = Path(args[args.index("-o") + 1])
+            out_path.write_bytes(
+                b"%PDF-1.4\n%%EOF\n" if out_path.suffix == ".pdf" else SAMPLE_SVG.encode()
+            )
+            return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+        if exe == "rsvg-convert":
+            out_path = Path(args[args.index("-o") + 1])
+            out_path.write_bytes(b"%PDF-1.4\n%%EOF\n")
+            return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+        # plantuml or java -jar ...
+        out = b"%PDF-1.4\n%%EOF\n" if "-tpng" in args else SAMPLE_SVG.encode("utf-8")
+        return SimpleNamespace(returncode=0, stdout=out, stderr=b"")
+
+    with (
+        patch("doxtr_prez.diagrams.other_adapters.shutil.which", side_effect=_fake_which),
+        patch("doxtr_prez.diagrams.other_adapters.subprocess.run", side_effect=_fake_other_run),
+    ):
+        mmd_b = compile_mermaid_diagram(
+            diagram_key="mmd1234567890abcdef",
+            source_path=sample_assets["mmd"],
+            inline_code="",
+            builder=builder,
+            config=builder.config,
+            theme_ctx=theme_ctx,
+            cache_dir=tmp_path / "cache",
+            target_format="pdf",
+        )
+        assert mmd_b.pdf_path and Path(mmd_b.pdf_path).is_file()
+
+        puml_b = compile_plantuml_diagram(
+            diagram_key="puml1234567890abcdef",
+            source_path=sample_assets["puml"],
+            inline_code="",
+            builder=builder,
+            config=builder.config,
+            theme_ctx=theme_ctx,
+            cache_dir=tmp_path / "cache",
+            target_format="pdf",
+        )
+        assert puml_b.pdf_path and Path(puml_b.pdf_path).is_file()
+
+        dot_b = compile_graphviz_diagram(
+            diagram_key="dot1234567890abcdef",
+            source_path=sample_assets["dot"],
+            inline_code="",
+            builder=builder,
+            config=builder.config,
+            theme_ctx=theme_ctx,
+            cache_dir=tmp_path / "cache",
+            target_format="html",
+        )
+        assert dot_b.dark_asset_path and Path(dot_b.dark_asset_path).is_file()
+
+        svg_src = tmp_path / "mock_in.svg"
+        svg_src.write_text(SAMPLE_SVG, encoding="utf-8")
+        mock_pdf = convert_svg_to_pdf(svg_src, tmp_path / "mock_out.pdf")
+        assert mock_pdf is not None and mock_pdf.is_file()

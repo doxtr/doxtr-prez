@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from pypdf import PdfReader
 
-from doxtr_prez.builders.beamer import compile_deck_to_beamer, escape_tex
+from doxtr_prez.builders.beamer import CompiledBeamerDeck, compile_deck_to_beamer, escape_tex
+from doxtr_prez.builders.latex import visit_deck_latex
 from doxtr_prez.nodes import prez_deck_node
 from doxtr_prez.theme_bridge import resolve_prez_theme
 from tests.conftest import build_sphinx_project
@@ -279,3 +282,58 @@ See :prez-link:`Fallback Deck <fallback-deck>`.
     assert (beamer_out / "fallback-deck" / "fallback-deck.tex").is_file()
     assert (beamer_out / "fallback-deck" / "beamerthemedoxtr.sty").is_file()
     assert (beamer_out / "prez-manifest.json").is_file()
+
+    # Exercise visit_deck_latex frames / handout / pages embedding without needing lualatex
+    from docutils import nodes as docutils_nodes
+
+    fake_work = tmp_path / "fake_beamer"
+    fake_work.mkdir()
+    fake_pdf = fake_work / "fallback-deck.pdf"
+    fake_pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    fake_res = CompiledBeamerDeck(
+        deck_id="fallback-deck",
+        title="Fallback & TeX Deck",
+        tex_path=tex_res.tex_path,
+        sty_path=tex_res.sty_path,
+        pdf_path=fake_pdf,
+        page_count=3,
+        slide_notes=["Note one", "Note two", ""],
+        slide_titles=["S1", "S2", "S3"],
+        compiled=True,
+    )
+    for embed_mode, cols, expected_tok in (
+        ("frames", 1, r"\doxtrPrezSlideFrame"),
+        ("handout", 2, r"\includegraphics[page=2"),
+        ("pages", 1, r"\includepdf"),
+    ):
+        mode_out = tmp_path / f"latex_emb_{embed_mode}"
+        mode_out.mkdir()
+        deck_node["pdf_mode"] = embed_mode
+        deck_node["pdf_columns"] = cols
+        dummy_builder = SimpleNamespace(
+            outdir=str(mode_out),
+            confdir=latex_app.confdir,
+            doctreedir=latex_app.doctreedir,
+            srcdir=latex_app.srcdir,
+            env=latex_app.env,
+            _app=latex_app,
+            config=SimpleNamespace(
+                doxtr_prez_pdf_embed_mode=embed_mode,
+                doxtr_prez_pdf_columns=cols,
+                doxtr_prez_show_notes=True,
+                doxtr_prez_export_beamer_pdf=True,
+                doxtr_prez_beamer_compile=True,
+                doxtr_color_scheme="light",
+                doxtr_dark_mode=False,
+            ),
+        )
+        translator = SimpleNamespace(builder=dummy_builder, body=[])
+        with (
+            patch("doxtr_prez.builders.latex._should_compile_beamer", return_value=True),
+            patch("doxtr_prez.builders.latex.compile_deck_to_beamer", return_value=fake_res),
+            pytest.raises(docutils_nodes.SkipNode),
+        ):
+            visit_deck_latex(translator, deck_node)
+        rendered = "".join(translator.body)
+        assert expected_tok in rendered
+        assert (mode_out / "doxtr-prez-pdf" / "fallback-deck.pdf").is_file()

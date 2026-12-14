@@ -273,7 +273,7 @@ See :prez-link:`Fallback Deck <fallback-deck>`.
         tmp_path / "prez_beamer_tex",
         docs=docs,
         buildername="prez-beamer",
-        extensions=["doxtr_theme_solarized", "doxtr_prez"],
+        extensions=["doxtr_theme_lcars", "doxtr_prez"],
         conf_extra="doxtr_prez_beamer_compile = False",
     )
     assert (beamer_out / "fallback-deck" / "fallback-deck.tex").is_file()

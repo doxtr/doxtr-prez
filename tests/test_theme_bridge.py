@@ -53,6 +53,7 @@ def test_theme_bridge_with_installed_doxtr_themes(
     expected_brand: str,
     expected_layout: str,
 ) -> None:
+    pytest.importorskip(theme_ext)
     docs = {
         "index.rst": """
 Theme Check

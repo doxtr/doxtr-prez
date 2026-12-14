@@ -201,6 +201,7 @@ doxtr_prez_show_notes = True
 
 @pytest.mark.skipif(shutil.which("lualatex") is None, reason="lualatex not installed")
 def test_standalone_prez_beamer_builder(tmp_path: Path, sample_assets: dict[str, Path]) -> None:
+    pytest.importorskip("doxtr_theme_solarized")
     _, outdir = build_sphinx_project(
         tmp_path,
         docs=_write_shared_docs(sample_assets),

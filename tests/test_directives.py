@@ -5,10 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import build_sphinx_project
 
 from doxtr_prez.media import build_youtube_embed_url, parse_timestamp, parse_youtube_id
 from doxtr_prez.nodes import count_slides, flatten_slides, get_prez_env, prez_deck_node
+from tests.conftest import build_sphinx_project
 
 
 def test_media_youtube_and_timestamp_helpers() -> None:
